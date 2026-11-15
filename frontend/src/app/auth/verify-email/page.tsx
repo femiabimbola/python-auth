@@ -126,7 +126,7 @@ function VerifyEmailForm() {
           throw new Error(extractErrorMessage(data));
         }
 
-        router.push("/applicant/auth/login");
+        router.push("/auth/login");
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
         setApiError(
@@ -193,7 +193,7 @@ function VerifyEmailForm() {
       >
         <div className="absolute -right-40 -top-40 h-128 w-lg rounded-full bg-[#0F62FE]/10 blur-3xl" />
         <div className="absolute -bottom-40 -left-40 h-128 w-lg rounded-full bg-[#00A3A6]/10 blur-3xl" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(22,22,22,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(22,22,22,0.045)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_at_center,black_15%,transparent_72%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(22,22,22,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(22,22,22,0.045)_1px,transparent_1px)] bg-size-[48px_48px]] [mask-image:radial-gradient(ellipse_at_center,black_15%,transparent_72%)]" />
       </div>
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-6xl items-center justify-center px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
@@ -203,7 +203,7 @@ function VerifyEmailForm() {
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
               <div className="absolute -left-20 -top-24 h-80 w-80 rounded-full bg-[#0F62FE]/45 blur-3xl" />
               <div className="absolute -bottom-24 -right-16 h-80 w-80 rounded-full bg-[#00A3A6]/35 blur-3xl" />
-              <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.07)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.07)_1px,transparent_1px)] bg-[size:40px_40px]" />
+              <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.07)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.07)_1px,transparent_1px)] bg-size-[48px_48px]" />
             </div>
 
             <div className="relative flex items-center gap-2.5">

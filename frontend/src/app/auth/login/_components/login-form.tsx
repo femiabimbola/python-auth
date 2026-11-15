@@ -1,16 +1,91 @@
-import { Eye, Lock, Mail } from "lucide-react";
+"use client";
+
+import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+function resolveRedirect(role: string, hasProfile: boolean): string {
+  switch (role) {
+    case "employer":
+      return hasProfile ? "/employer/dashboard" : "/employer/onboarding";
+    case "job_seeker":
+      return hasProfile ? "/applicant/dashboard" : "/applicant/onboarding";
+    case "admin":
+    case "superadmin":
+      return "/admin/dashboard"; // adjust to your admin route
+    default:
+      return "/";
+  }
+}
 
 export function LoginForm() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const router = useRouter();
+
+  async function handleSubmit(e: { preventDefault: () => void }) {
+    e.preventDefault();
+    setError(null);
+    setIsSubmitting(true);
+
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+        // Same-origin default already sends cookies, but be explicit:
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        const detail = data?.detail;
+        throw new Error(
+          typeof detail === "string" ? detail : "Invalid email or password",
+        );
+      }
+
+      const { role, has_profile } = (await res.json()) as {
+        role: string;
+        has_profile: boolean;
+      };
+
+      // Cookies are now set by the proxy (HttpOnly). Just route.
+      router.replace(resolveRedirect(role, has_profile));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <div className="flex h-full flex-col justify-center bg-white p-8 md:p-12 lg:p-16">
       {/* Top Header */}
       <div className="flex justify-end text-sm text-gray-600">
         <span>Don't have an account? </span>
-        <Link href="/auth/register" className="ml-1 flex items-center font-semibold text-[#0056FF] hover:underline">
+        <Link
+          href="/auth/register"
+          className="ml-1 flex items-center font-semibold text-[#0056FF] hover:underline"
+        >
           Sign Up
-          <svg className="ml-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          <svg
+            className="ml-1 h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M14 5l7 7m0 0l-7 7m7-7H3"
+            />
           </svg>
         </Link>
       </div>
@@ -21,15 +96,21 @@ export function LoginForm() {
         <p className="mt-2 text-gray-500">Log in to your account to continue</p>
       </div>
 
-      <form className="flex flex-col gap-5">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         {/* Email Field */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-gray-700">Email Address</label>
+          <label className="text-sm font-medium text-gray-700">
+            Email Address
+          </label>
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
             <input
               type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your email address"
+              autoComplete="email"
+              required
               className="w-full rounded-lg border border-gray-300 py-3 pl-10 pr-4 text-gray-900 outline-none transition-colors focus:border-[#0056FF] focus:ring-1 focus:ring-[#0056FF]"
             />
           </div>
@@ -41,11 +122,27 @@ export function LoginForm() {
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
             <input
-              type="password"
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
+              autoComplete="current-password"
+              required
               className="w-full rounded-lg border border-gray-300 py-3 pl-10 pr-10 text-gray-900 outline-none transition-colors focus:border-[#0056FF] focus:ring-1 focus:ring-[#0056FF]"
             />
-            <Eye className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 cursor-pointer text-gray-400 hover:text-gray-600" />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none focus-visible:text-gray-600"
+            >
+              {showPassword ? (
+                <EyeOff className="h-5 w-5" />
+              ) : (
+                <Eye className="h-5 w-5" />
+              )}
+            </button>
           </div>
         </div>
 
@@ -59,17 +156,31 @@ export function LoginForm() {
             />
             <span className="text-sm text-gray-700">Remember me</span>
           </label>
-          <Link href="#" className="text-sm font-medium text-[#0056FF] hover:underline">
+          <Link
+            href="#"
+            className="text-sm font-medium text-[#0056FF] hover:underline"
+          >
             Forgot Password?
           </Link>
         </div>
 
+        {/* Error banner */}
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600"
+          >
+            {error}
+          </p>
+        )}
+
         {/* Login Button */}
         <button
-          type="button"
-          className="mt-2 w-full rounded-lg bg-[#0056FF] py-3.5 font-semibold text-white transition-colors hover:bg-blue-700"
+          type="submit"
+          disabled={isSubmitting}
+          className="mt-2 w-full rounded-lg bg-[#0056FF] py-3.5 font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Log In
+          {isSubmitting ? "Logging in…" : "Log In"}
         </button>
       </form>
 
@@ -115,7 +226,11 @@ export function LoginForm() {
           className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-gray-300 py-3 font-medium text-gray-700 transition-colors hover:bg-gray-50"
         >
           {/* LinkedIn SVG */}
-          <svg className="h-5 w-5 text-[#0A66C2]" fill="currentColor" viewBox="0 0 24 24">
+          <svg
+            className="h-5 w-5 text-[#0A66C2]"
+            fill="currentColor"
+            viewBox="0 0 24 24"
+          >
             <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
           </svg>
           Continue with LinkedIn

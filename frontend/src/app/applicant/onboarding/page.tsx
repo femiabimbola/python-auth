@@ -44,7 +44,7 @@ export default async function Home() {
     
 
     // 2. Profile already exists -> Redirect to their dashboard or jobs page
-    if (result.status === 'exists') redirect('/dashboard'); 
+    if (result.status === 'exists') redirect('/applicant/dashboard'); 
     
 
     // 3. If there is a server error, you might want to show a message or just let it render the form
