@@ -1,8 +1,7 @@
 "use client";
 
 import { Controller, useFormContext } from "react-hook-form";
-import {
-  Briefcase,  Building2,   Wallet,
+import {Briefcase,  Building2,   Wallet,
   Monitor,
   Plane,
   ArrowRightLeft,
@@ -17,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { JobSeekerFormData, JobType, WorkplaceType, SalaryCurrency } from "./../../schema";
+import { JobSeekerFormData, JobType, WorkplaceType, SalaryCurrency } from "../../schema";
 
 const jobTypeOptions = [
   { value: JobType.FULL_TIME, label: "Full Time" },

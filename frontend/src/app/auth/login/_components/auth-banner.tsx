@@ -1,8 +1,10 @@
-import Image from "next/image";
-import { Briefcase, ChartNoAxesCombined, Users } from "lucide-react";
-
-import { Card } from "@/components/ui/card";
-
+import {
+  Briefcase,
+  ChartNoAxesCombined,
+  ShieldCheck,
+  Sparkles,
+  Users,
+} from "lucide-react";
 
 const FEATURES = [
   {
@@ -22,13 +24,12 @@ const FEATURES = [
   },
 ] as const;
 
-
 function TealSwash() {
   return (
     <svg
       viewBox="0 0 100 9"
       preserveAspectRatio="none"
-      className="absolute -bottom-[1.58cqw] left-0 h-[1.84cqw] w-full"
+      className="absolute -bottom-1 left-0 h-2 w-full"
       fill="none"
       aria-hidden="true"
     >
@@ -44,37 +45,27 @@ function TealSwash() {
 
 export function AuthBanner() {
   return (
-    <Card
-      className="@container relative w-full h-full gap-0 overflow-hidden rounded-2xl border-[#E8EEF9] bg-white py-0 shadow-[0_30px_70px_-28px_rgba(16,24,40,0.30)]"
-    >
-      {/* soft mist gradient behind everything */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(155deg,#F3F6FD_0%,#F7FAFE_45%,#FFFFFF_78%)]"
-      />
-
-      {/* hero photo — full height, faded into the card on its left edge */}
-      <div className="absolute inset-y-0 right-0 w-[56%]">
-        <Image
-          src="/auth/login.png"
-          alt="Smiling professional woman in a blue suit holding a laptop outside a modern office building"
-          fill
-          sizes="(min-width: 380px) 213px, 52vw"
-          className="object-cover object-left-top"
-          style={{
-            WebkitMaskImage:
-              "linear-gradient(to right, transparent 0%, black 30%)",
-            maskImage:
-              "linear-gradient(to right, transparent 0%, black 30%)",
-          }}
-          priority
-        />
+    <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#161616] p-10 lg:flex">
+      {/* Ambient background */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="absolute -left-20 -top-24 h-80 w-80 rounded-full bg-[#0F62FE]/45 blur-3xl" />
+        <div className="absolute -bottom-24 -right-16 h-80 w-80 rounded-full bg-[#00A3A6]/35 blur-3xl" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.07)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.07)_1px,transparent_1px)] bg-size-[48px_48px]" />
       </div>
 
-      {/* content */}
-      <div className="relative z-10 flex flex-col px-[6.32cqw] pb-[16.84cqw] pt-[4.21cqw]">
+      {/* Brand */}
+      <div className="relative flex items-center gap-2.5">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F62FE] shadow-lg shadow-[#0F62FE]/30">
+          <Sparkles className="h-4 w-4 text-white" />
+        </span>
+        <span className="text-sm font-semibold tracking-wide text-white">
+          Hire Naija
+        </span>
+      </div>
 
-        <h2 className="mt-[4.21cqw] text-[6.84cqw] font-bold leading-[1.22] tracking-[-0.01em] text-[#101828]">
+      {/* Hero content */}
+      <div className="relative my-12 space-y-6">
+        <h2 className="max-w-xs text-3xl font-semibold leading-[1.15] tracking-tight text-white sm:text-4xl">
           Your Next
           <br />
           Opportunity
@@ -85,26 +76,26 @@ export function AuthBanner() {
           </span>
         </h2>
 
-        <p className="mt-[4.21cqw] max-w-[63.16cqw] text-[3.42cqw] leading-[1.6] text-[#6C727F]">
+        <p className="max-w-sm text-sm leading-relaxed text-white/60">
           Find great jobs, grow your career, and achieve more with{" "}
-          <span className="font-semibold text-[#4A5160]">Hire Naija</span>.
+          <span className="font-semibold text-white/90">Hire Naija</span>.
         </p>
 
-        <ul className="mt-[5.26cqw] flex flex-col gap-[3.68cqw]">
+        <ul className="space-y-4 pt-2">
           {FEATURES.map(({ icon: Icon, title, description }) => (
-            <li key={title} className="flex items-center gap-[3.68cqw]">
-              <span className="flex h-[10.53cqw] w-[10.53cqw] shrink-0 items-center justify-center rounded-full bg-white shadow-[0_2px_10px_rgba(16,24,40,0.07)] ring-1 ring-[#E4EBF8]">
+            <li key={title} className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15 backdrop-blur">
                 <Icon
-                  className="h-[5.26cqw] w-[5.26cqw] text-[#1A60FC]"
-                  strokeWidth={2.2}
+                  className="h-5 w-5 text-white"
+                  strokeWidth={2}
                   aria-hidden="true"
                 />
               </span>
               <span className="flex flex-col">
-                <span className="text-[3.55cqw] font-semibold leading-tight text-[#101828]">
+                <span className="text-sm font-semibold text-white">
                   {title}
                 </span>
-                <span className="mt-[0.53cqw] text-[3.16cqw] leading-tight text-[#6C727F]">
+                <span className="text-xs leading-relaxed text-white/50">
                   {description}
                 </span>
               </span>
@@ -113,38 +104,11 @@ export function AuthBanner() {
         </ul>
       </div>
 
-      {/* teal banner sweeping across the bottom-left corner */}
-      <div className="pointer-events-none absolute bottom-0 left-0 z-20 w-[63%]">
-        <svg
-          viewBox="0 0 205 37"
-          className="block h-auto w-full"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M0 37 L0 12 Q0 2.2 10 2 C 65 1.3 118 5.5 158 15 C 178 20.5 193 28 205 37 Z"
-            fill="#00ABB8"
-          />
-        </svg>
-        <div className="absolute bottom-[3.16cqw] left-[4.74cqw]">
-          <p className="text-[3.16cqw] font-bold leading-none tracking-[0.01em] text-white">
-            Dream. Apply. Grow.
-          </p>
-          <svg
-            viewBox="0 0 50 5"
-            className="mt-[1.58cqw] h-[1.05cqw] w-[13.16cqw]"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M1.5 1.5 C 14 4.6, 36 4.6, 48.5 1.8"
-              stroke="#FFFFFF"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
-        </div>
+      {/* Footer */}
+      <div className="relative flex items-center gap-2 text-xs text-white/40">
+        <ShieldCheck className="h-4 w-4 text-[#00A3A6]" />
+        Secure, encrypted sign-in
       </div>
-    </Card>
+    </aside>
   );
 }

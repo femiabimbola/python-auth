@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -13,7 +13,7 @@ function resolveRedirect(role: string, hasProfile: boolean): string {
       return hasProfile ? "/applicant/dashboard" : "/applicant/onboarding";
     case "admin":
     case "superadmin":
-      return "/admin/dashboard"; // adjust to your admin route
+      return "/admin/dashboard";
     default:
       return "/";
   }
@@ -38,7 +38,6 @@ export function LoginForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
-        // Same-origin default already sends cookies, but be explicit:
         credentials: "include",
       });
 
@@ -55,7 +54,6 @@ export function LoginForm() {
         has_profile: boolean;
       };
 
-      // Cookies are now set by the proxy (HttpOnly). Just route.
       router.replace(resolveRedirect(role, has_profile));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -65,13 +63,31 @@ export function LoginForm() {
   }
 
   return (
-    <div className="flex h-full flex-col justify-center bg-white p-8 md:p-12 lg:p-16">
-      {/* Top Header */}
-      <div className="flex justify-end text-sm text-gray-600">
-        <span>Don't have an account? </span>
+    <section className="flex flex-col px-6 py-10 sm:px-10 sm:py-12 lg:px-12 lg:py-14">
+      {/* Mobile brand header */}
+      <div className="mb-8 flex items-center justify-between lg:hidden">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F62FE]">
+            <Sparkles className="h-4 w-4 text-white" />
+          </span>
+          <span className="text-sm font-semibold tracking-wide text-[#161616]">
+            Hire Naija
+          </span>
+        </div>
         <Link
           href="/auth/register"
-          className="ml-1 flex items-center font-semibold text-[#0056FF] hover:underline"
+          className="text-sm font-medium text-[#0F62FE] hover:underline"
+        >
+          Sign Up
+        </Link>
+      </div>
+
+      {/* Desktop top header */}
+      <div className="hidden justify-end text-sm text-gray-600 lg:flex">
+        <span>Don&apos;t have an account? </span>
+        <Link
+          href="/auth/register"
+          className="ml-1 flex items-center font-semibold text-[#0F62FE] hover:underline"
         >
           Sign Up
           <svg
@@ -91,19 +107,23 @@ export function LoginForm() {
       </div>
 
       {/* Title */}
-      <div className="mt-12 mb-8">
-        <h2 className="text-4xl font-bold text-gray-900">Welcome Back!</h2>
-        <p className="mt-2 text-gray-500">Log in to your account to continue</p>
+      <div className="mt-6 lg:mt-12">
+        <h1 className="text-2xl font-semibold tracking-tight text-[#161616] sm:text-3xl">
+          Welcome Back!
+        </h1>
+        <p className="mt-2 text-[15px] leading-relaxed text-[#525252]">
+          Log in to your account to continue
+        </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        {/* Email Field */}
+      <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-5">
+        {/* Email */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-gray-700">
+          <label className="text-sm font-medium text-[#161616]">
             Email Address
           </label>
           <div className="relative">
-            <Mail className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <Mail className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8D8D8D]" />
             <input
               type="email"
               value={email}
@@ -111,16 +131,16 @@ export function LoginForm() {
               placeholder="Enter your email address"
               autoComplete="email"
               required
-              className="w-full rounded-lg border border-gray-300 py-3 pl-10 pr-4 text-gray-900 outline-none transition-colors focus:border-[#0056FF] focus:ring-1 focus:ring-[#0056FF]"
+              className="w-full rounded-xl border border-[#DDE1E6] py-3 pl-10 pr-4 text-[15px] text-[#161616] outline-none transition-colors placeholder:text-[#8D8D8D] focus:border-[#0F62FE] focus:ring-2 focus:ring-[#0F62FE]/15"
             />
           </div>
         </div>
 
-        {/* Password Field */}
+        {/* Password */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-gray-700">Password</label>
+          <label className="text-sm font-medium text-[#161616]">Password</label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8D8D8D]" />
             <input
               type={showPassword ? "text" : "password"}
               value={password}
@@ -128,14 +148,14 @@ export function LoginForm() {
               placeholder="Enter your password"
               autoComplete="current-password"
               required
-              className="w-full rounded-lg border border-gray-300 py-3 pl-10 pr-10 text-gray-900 outline-none transition-colors focus:border-[#0056FF] focus:ring-1 focus:ring-[#0056FF]"
+              className="w-full rounded-xl border border-[#DDE1E6] py-3 pl-10 pr-10 text-[15px] text-[#161616] outline-none transition-colors placeholder:text-[#8D8D8D] focus:border-[#0F62FE] focus:ring-2 focus:ring-[#0F62FE]/15"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none focus-visible:text-gray-600"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8D8D8D] hover:text-[#525252] focus:outline-none focus-visible:text-[#525252]"
             >
               {showPassword ? (
                 <EyeOff className="h-5 w-5" />
@@ -146,61 +166,60 @@ export function LoginForm() {
           </div>
         </div>
 
-        {/* Remember Me & Forgot Password */}
+        {/* Remember / Forgot */}
         <div className="flex items-center justify-between">
           <label className="flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-gray-300 text-[#0056FF] focus:ring-[#0056FF]"
+              className="h-4 w-4 rounded border-gray-300 text-[#0F62FE] focus:ring-[#0F62FE]"
               defaultChecked
             />
-            <span className="text-sm text-gray-700">Remember me</span>
+            <span className="text-sm text-[#525252]">Remember me</span>
           </label>
           <Link
             href="#"
-            className="text-sm font-medium text-[#0056FF] hover:underline"
+            className="text-sm font-medium text-[#0F62FE] hover:underline"
           >
             Forgot Password?
           </Link>
         </div>
 
-        {/* Error banner */}
+        {/* Error */}
         {error && (
           <p
             role="alert"
-            className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600"
+            className="rounded-xl border border-[#DA1E28]/25 bg-[#DA1E28]/5 px-3.5 py-2.5 text-sm text-[#A2191F]"
           >
             {error}
           </p>
         )}
 
-        {/* Login Button */}
+        {/* Submit */}
         <button
           type="submit"
           disabled={isSubmitting}
-          className="mt-2 w-full rounded-lg bg-[#0056FF] py-3.5 font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-2 h-12 w-full rounded-xl bg-[#0F62FE] text-[15px] font-medium text-white shadow-[0_10px_24px_-10px_rgba(15,98,254,0.85)] transition-colors hover:bg-[#0043CE] focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSubmitting ? "Logging in…" : "Log In"}
         </button>
       </form>
 
       {/* Divider */}
-      <div className="relative my-8">
+      <div className="relative my-7">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-gray-200"></div>
+          <div className="w-full border-t border-[#E4E7EB]" />
         </div>
         <div className="relative flex justify-center text-sm">
-          <span className="bg-white px-4 text-gray-500">or</span>
+          <span className="bg-white px-4 text-[#8D8D8D]">or</span>
         </div>
       </div>
 
-      {/* Social Login Buttons */}
-      <div className="flex gap-4">
+      {/* Social */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
         <button
           type="button"
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-gray-300 py-3 font-medium text-gray-700 transition-colors hover:bg-gray-50"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#DDE1E6] py-3 text-sm font-medium text-[#161616] transition-colors hover:bg-[#F4F6F8]"
         >
-          {/* Google SVG */}
           <svg className="h-5 w-5" viewBox="0 0 24 24">
             <path
               d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -223,9 +242,8 @@ export function LoginForm() {
         </button>
         <button
           type="button"
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-gray-300 py-3 font-medium text-gray-700 transition-colors hover:bg-gray-50"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#DDE1E6] py-3 text-sm font-medium text-[#161616] transition-colors hover:bg-[#F4F6F8]"
         >
-          {/* LinkedIn SVG */}
           <svg
             className="h-5 w-5 text-[#0A66C2]"
             fill="currentColor"
@@ -238,17 +256,17 @@ export function LoginForm() {
       </div>
 
       {/* Terms */}
-      <p className="mt-8 text-center text-xs text-gray-500">
+      <p className="mt-8 text-center text-xs text-[#8D8D8D]">
         By continuing, you agree to our{" "}
-        <Link href="#" className="text-[#0056FF] hover:underline">
+        <Link href="#" className="font-medium text-[#0F62FE] hover:underline">
           Terms of Service
         </Link>{" "}
         and{" "}
-        <Link href="#" className="text-[#0056FF] hover:underline">
+        <Link href="#" className="font-medium text-[#0F62FE] hover:underline">
           Privacy Policy
         </Link>
         .
       </p>
-    </div>
+    </section>
   );
 }

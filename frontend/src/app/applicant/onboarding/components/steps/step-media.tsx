@@ -5,7 +5,7 @@ import { FileText, Image, Eye, EyeOff } from "lucide-react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { JobSeekerFormData } from "./../../schema";
+import { JobSeekerFormData } from "../../schema";
 
 export function StepMedia() {
   const { control, watch } = useFormContext<JobSeekerFormData>();

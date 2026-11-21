@@ -16,7 +16,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
-import { JobSeekerFormData, JobType, WorkplaceType, SalaryCurrency } from "./../../schema";
+import { JobSeekerFormData, JobType, WorkplaceType, SalaryCurrency } from "../../schema";
 import { cn } from "@/lib/utils";
 
 interface ReviewItem {

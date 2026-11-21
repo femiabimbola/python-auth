@@ -1,10 +1,13 @@
 import { fetchApi } from '@/lib/fetch-api';
-import { JobSeekerForm } from "./components/job-seeker-form";
-import { Toaster } from "@/components/ui/sonner"
+// import { JobSeekerForm } from "./components/job-seeker-form";
+import { JobSeekerForm } from './components/job-seeker-form';
+import { Toaster } from "@/components/ui/sonner";
 import { redirect } from "next/navigation";
 
 // Define the possible outcomes of checking the profile
-type ProfileCheckResult =  { status: 'exists' }  | { status: 'not_found' }
+type ProfileCheckResult =
+  | { status: 'exists' }
+  | { status: 'not_found' }
   | { status: 'unauthorized' }
   | { status: 'error'; message: string };
 
@@ -13,21 +16,11 @@ async function checkJobSeekerProfile(): Promise<ProfileCheckResult> {
     const res = await fetchApi('/api/users/job-seeker/profile', { cache: 'no-store' });
 
     if (res.status === 401) return { status: 'unauthorized' };
-    
-  
-    // 404 means they haven't created it yet - this is exactly what we want for this page!
-    if (res.status === 404) {
-      return { status: 'not_found' };
-    }
+    if (res.status === 404) return { status: 'not_found' };
+    if (res.status === 200) return { status: 'exists' };
 
-    if (res.status === 200) {
-      return { status: 'exists' };
-    }
-
-    // Handle other unexpected errors (e.g., 500)
     const body = await res.json().catch(() => ({}));
     return { status: 'error', message: body.detail || `HTTP ${res.status}` };
-
   } catch (err) {
     return {
       status: 'error',
@@ -37,37 +30,32 @@ async function checkJobSeekerProfile(): Promise<ProfileCheckResult> {
 }
 
 export default async function Home() {
-   const result = await checkJobSeekerProfile();
-  
-    // 1. Not logged in -> Go to login
-    if (result.status === 'unauthorized') redirect('/login');
-    
+  const result = await checkJobSeekerProfile();
 
-    // 2. Profile already exists -> Redirect to their dashboard or jobs page
-    if (result.status === 'exists') redirect('/applicant/dashboard'); 
-    
+  if (result.status === 'unauthorized') redirect('/login');
+  if (result.status === 'exists') redirect('/applicant/dashboard');
 
-    // 3. If there is a server error, you might want to show a message or just let it render the form
-    if (result.status === 'error') {
-      console.error("Failed to check profile:", result.message);
-      // Optional: return an error UI here instead of the form
-    }
-
-    // If result.status === 'not_found', it skips all redirects and safely renders the form below!
+  if (result.status === 'error') {
+    console.error("Failed to check profile:", result.message);
+  }
 
   return (
-    <main className="min-h-screen bg-linear-to-br from-slate-50 to-slate-100 py-8 px-4">
-      <div className="max-w-4xl mx-auto mb-8 text-center">
-        <h1 className="text-4xl font-bold tracking-tight text-slate-900 mb-2">
-          Create Your Profile
-        </h1>
-        <p className="text-lg text-slate-600">
-          Set up your job seeker profile to get discovered by top employers
-        </p>
+    <main className="relative min-h-screen w-full overflow-hidden bg-[#F4F6F8] antialiased">
+      {/* Ambient background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <div className="absolute -right-40 -top-40 h-128 w-lg rounded-full bg-[#0F62FE]/10 blur-3xl" />
+        <div className="absolute -bottom-40 -left-40 h-128 w-lg rounded-full bg-[#00A3A6]/10 blur-3xl" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(22,22,22,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(22,22,22,0.045)_1px,transparent_1px)] bg-size-[48px_48px] mask-[radial-gradient(ellipse_at_center,black_15%,transparent_72%)]" />
       </div>
-      
-      <JobSeekerForm />
-      <Toaster position="bottom-right" richColors /> 
+
+      <div className="relative mx-auto flex min-h-screen w-full max-w-3xl flex-col items-center px-4 py-8 sm:px-6 lg:py-12">
+        <JobSeekerForm />
+      </div>
+
+      <Toaster position="bottom-right" richColors />
     </main>
   );
 }
