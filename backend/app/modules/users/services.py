@@ -9,7 +9,21 @@ from app.modules.users import schemas
 from app.core.exceptions import NotFoundException, ConflictException, ValidationException
 
 
-# ==================== CRUD Operations ====================
+# Media fields hold object keys produced by /job-seeker/upload-url, which are
+# always scoped to the uploading user's folder.
+_MEDIA_KEY_PREFIXES = {
+    "resume_url": "resumes",
+    "profile_image_url": "profile-images",
+}
+
+
+def _validate_media_keys(user_id: str, data: dict) -> None:
+    """Reject media keys that don't belong to this user's upload folder."""
+    for field, folder in _MEDIA_KEY_PREFIXES.items():
+        key = data.get(field)
+        if key and not key.startswith(f"{folder}/{user_id}/"):
+            raise ValidationException(f"Invalid {field}: file does not belong to this user")
+
 
 def create_job_seeker_profile(
     db: Session, user_id: str, profile_data: schemas.JobSeekerProfileCreate
@@ -41,7 +55,9 @@ def create_job_seeker_profile(
         profile_data.preferred_salary_max is not None and
         profile_data.preferred_salary_min > profile_data.preferred_salary_max):
         raise ValidationException("Minimum salary cannot be greater than maximum salary")
-    
+
+    _validate_media_keys(user_id, profile_data.model_dump())
+
     # Create profile
     db_profile = JobSeekerProfile(
         user_id=user_id,
@@ -97,7 +113,9 @@ def update_job_seeker_profile(db: Session, user_id: str,
     if (salary_min is not None and salary_max is not None and 
         salary_min > salary_max):
         raise ValidationException("Minimum salary cannot be greater than maximum salary")
-    
+
+    _validate_media_keys(user_id, update_data)
+
     # Update fields
     for field, value in update_data.items():
         setattr(profile, field, value)

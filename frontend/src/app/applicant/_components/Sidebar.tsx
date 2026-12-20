@@ -33,7 +33,7 @@ interface UserData {
 const navItems = [
   {
     label: "Dashboard",
-    href: "/dashboard",
+    href: "/applicant/dashboard",
     icon: LayoutDashboard,
   },
   {
@@ -58,7 +58,7 @@ const navItems = [
 const bottomNavItems = [
   { label: "Notifications", href: "/notifications", icon: Bell, badge: "3" },
   { label: "Help", href: "/help", icon: HelpCircle },
-  { label: "Settings", href: "/settings", icon: Settings },
+  { label: "Settings", href: "/applicant/settings", icon: Settings },
 ];
 
 export function Sidebar() {

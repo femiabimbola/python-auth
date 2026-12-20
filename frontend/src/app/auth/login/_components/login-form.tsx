@@ -1,95 +1,225 @@
-import { Eye, Lock, Mail } from "lucide-react";
+"use client";
+
+import { Eye, EyeOff, Lock, Mail, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+function resolveRedirect(role: string, hasProfile: boolean): string {
+  switch (role) {
+    case "employer":
+      return hasProfile ? "/employer/dashboard" : "/employer/onboarding";
+    case "job_seeker":
+      return hasProfile ? "/applicant/dashboard" : "/applicant/onboarding";
+    case "admin":
+    case "superadmin":
+      return "/admin/dashboard";
+    default:
+      return "/";
+  }
+}
 
 export function LoginForm() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const router = useRouter();
+
+  async function handleSubmit(e: { preventDefault: () => void }) {
+    e.preventDefault();
+    setError(null);
+    setIsSubmitting(true);
+
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        const detail = data?.detail;
+        throw new Error(
+          typeof detail === "string" ? detail : "Invalid email or password",
+        );
+      }
+
+      const { role, has_profile } = (await res.json()) as {
+        role: string;
+        has_profile: boolean;
+      };
+
+      router.replace(resolveRedirect(role, has_profile));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
-    <div className="flex h-full flex-col justify-center bg-white p-8 md:p-12 lg:p-16">
-      {/* Top Header */}
-      <div className="flex justify-end text-sm text-gray-600">
-        <span>Don't have an account? </span>
-        <Link href="/auth/register" className="ml-1 flex items-center font-semibold text-[#0056FF] hover:underline">
+    <section className="flex flex-col px-6 py-10 sm:px-10 sm:py-12 lg:px-12 lg:py-14">
+      {/* Mobile brand header */}
+      <div className="mb-8 flex items-center justify-between lg:hidden">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F62FE]">
+            <Sparkles className="h-4 w-4 text-white" />
+          </span>
+          <span className="text-sm font-semibold tracking-wide text-[#161616]">
+            Hire Naija
+          </span>
+        </div>
+        <Link
+          href="/auth/register"
+          className="text-sm font-medium text-[#0F62FE] hover:underline"
+        >
           Sign Up
-          <svg className="ml-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+        </Link>
+      </div>
+
+      {/* Desktop top header */}
+      <div className="hidden justify-end text-sm text-gray-600 lg:flex">
+        <span>Don&apos;t have an account? </span>
+        <Link
+          href="/auth/register"
+          className="ml-1 flex items-center font-semibold text-[#0F62FE] hover:underline"
+        >
+          Sign Up
+          <svg
+            className="ml-1 h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M14 5l7 7m0 0l-7 7m7-7H3"
+            />
           </svg>
         </Link>
       </div>
 
       {/* Title */}
-      <div className="mt-12 mb-8">
-        <h2 className="text-4xl font-bold text-gray-900">Welcome Back!</h2>
-        <p className="mt-2 text-gray-500">Log in to your account to continue</p>
+      <div className="mt-6 lg:mt-12">
+        <h1 className="text-2xl font-semibold tracking-tight text-[#161616] sm:text-3xl">
+          Welcome Back!
+        </h1>
+        <p className="mt-2 text-[15px] leading-relaxed text-[#525252]">
+          Log in to your account to continue
+        </p>
       </div>
 
-      <form className="flex flex-col gap-5">
-        {/* Email Field */}
+      <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-5">
+        {/* Email */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-gray-700">Email Address</label>
+          <label className="text-sm font-medium text-[#161616]">
+            Email Address
+          </label>
           <div className="relative">
-            <Mail className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <Mail className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8D8D8D]" />
             <input
               type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your email address"
-              className="w-full rounded-lg border border-gray-300 py-3 pl-10 pr-4 text-gray-900 outline-none transition-colors focus:border-[#0056FF] focus:ring-1 focus:ring-[#0056FF]"
+              autoComplete="email"
+              required
+              className="w-full rounded-xl border border-[#DDE1E6] py-3 pl-10 pr-4 text-[15px] text-[#161616] outline-none transition-colors placeholder:text-[#8D8D8D] focus:border-[#0F62FE] focus:ring-2 focus:ring-[#0F62FE]/15"
             />
           </div>
         </div>
 
-        {/* Password Field */}
+        {/* Password */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-gray-700">Password</label>
+          <label className="text-sm font-medium text-[#161616]">Password</label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8D8D8D]" />
             <input
-              type="password"
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
-              className="w-full rounded-lg border border-gray-300 py-3 pl-10 pr-10 text-gray-900 outline-none transition-colors focus:border-[#0056FF] focus:ring-1 focus:ring-[#0056FF]"
+              autoComplete="current-password"
+              required
+              className="w-full rounded-xl border border-[#DDE1E6] py-3 pl-10 pr-10 text-[15px] text-[#161616] outline-none transition-colors placeholder:text-[#8D8D8D] focus:border-[#0F62FE] focus:ring-2 focus:ring-[#0F62FE]/15"
             />
-            <Eye className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 cursor-pointer text-gray-400 hover:text-gray-600" />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8D8D8D] hover:text-[#525252] focus:outline-none focus-visible:text-[#525252]"
+            >
+              {showPassword ? (
+                <EyeOff className="h-5 w-5" />
+              ) : (
+                <Eye className="h-5 w-5" />
+              )}
+            </button>
           </div>
         </div>
 
-        {/* Remember Me & Forgot Password */}
+        {/* Remember / Forgot */}
         <div className="flex items-center justify-between">
           <label className="flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-gray-300 text-[#0056FF] focus:ring-[#0056FF]"
+              className="h-4 w-4 rounded border-gray-300 text-[#0F62FE] focus:ring-[#0F62FE]"
               defaultChecked
             />
-            <span className="text-sm text-gray-700">Remember me</span>
+            <span className="text-sm text-[#525252]">Remember me</span>
           </label>
-          <Link href="#" className="text-sm font-medium text-[#0056FF] hover:underline">
+          <Link
+            href="#"
+            className="text-sm font-medium text-[#0F62FE] hover:underline"
+          >
             Forgot Password?
           </Link>
         </div>
 
-        {/* Login Button */}
+        {/* Error */}
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl border border-[#DA1E28]/25 bg-[#DA1E28]/5 px-3.5 py-2.5 text-sm text-[#A2191F]"
+          >
+            {error}
+          </p>
+        )}
+
+        {/* Submit */}
         <button
-          type="button"
-          className="mt-2 w-full rounded-lg bg-[#0056FF] py-3.5 font-semibold text-white transition-colors hover:bg-blue-700"
+          type="submit"
+          disabled={isSubmitting}
+          className="mt-2 h-12 w-full rounded-xl bg-[#0F62FE] text-[15px] font-medium text-white shadow-[0_10px_24px_-10px_rgba(15,98,254,0.85)] transition-colors hover:bg-[#0043CE] focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Log In
+          {isSubmitting ? "Logging in…" : "Log In"}
         </button>
       </form>
 
       {/* Divider */}
-      <div className="relative my-8">
+      <div className="relative my-7">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-gray-200"></div>
+          <div className="w-full border-t border-[#E4E7EB]" />
         </div>
         <div className="relative flex justify-center text-sm">
-          <span className="bg-white px-4 text-gray-500">or</span>
+          <span className="bg-white px-4 text-[#8D8D8D]">or</span>
         </div>
       </div>
 
-      {/* Social Login Buttons */}
-      <div className="flex gap-4">
+      {/* Social */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
         <button
           type="button"
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-gray-300 py-3 font-medium text-gray-700 transition-colors hover:bg-gray-50"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#DDE1E6] py-3 text-sm font-medium text-[#161616] transition-colors hover:bg-[#F4F6F8]"
         >
-          {/* Google SVG */}
           <svg className="h-5 w-5" viewBox="0 0 24 24">
             <path
               d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -112,10 +242,13 @@ export function LoginForm() {
         </button>
         <button
           type="button"
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-gray-300 py-3 font-medium text-gray-700 transition-colors hover:bg-gray-50"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#DDE1E6] py-3 text-sm font-medium text-[#161616] transition-colors hover:bg-[#F4F6F8]"
         >
-          {/* LinkedIn SVG */}
-          <svg className="h-5 w-5 text-[#0A66C2]" fill="currentColor" viewBox="0 0 24 24">
+          <svg
+            className="h-5 w-5 text-[#0A66C2]"
+            fill="currentColor"
+            viewBox="0 0 24 24"
+          >
             <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
           </svg>
           Continue with LinkedIn
@@ -123,17 +256,17 @@ export function LoginForm() {
       </div>
 
       {/* Terms */}
-      <p className="mt-8 text-center text-xs text-gray-500">
+      <p className="mt-8 text-center text-xs text-[#8D8D8D]">
         By continuing, you agree to our{" "}
-        <Link href="#" className="text-[#0056FF] hover:underline">
+        <Link href="#" className="font-medium text-[#0F62FE] hover:underline">
           Terms of Service
         </Link>{" "}
         and{" "}
-        <Link href="#" className="text-[#0056FF] hover:underline">
+        <Link href="#" className="font-medium text-[#0F62FE] hover:underline">
           Privacy Policy
         </Link>
         .
       </p>
-    </div>
+    </section>
   );
 }

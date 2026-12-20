@@ -125,6 +125,11 @@ class JobSeekerProfileBase(BaseModel):
         return self
 
 
+class UploadRequest(BaseModel):
+    file_name: str = Field(min_length=1, max_length=255)
+    content_type: str
+    file_size: int = Field(gt=0)
+
 class JobSeekerProfileCreate(JobSeekerProfileBase):
     """Schema for creating a new job seeker profile."""
     pass

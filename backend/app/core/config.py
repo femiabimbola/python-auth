@@ -1,6 +1,7 @@
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
@@ -22,16 +23,25 @@ class Settings(BaseSettings):
     MAIL_FROM: str = "noreply@yourdomain.com"
     MAIL_FROM_ADDRESS: str = "noreply@yourdomain.com"
     MAIL_FROM_NAME: str = "Demo"
-    MAIL_PORT: int = 1025                 # Default to Mailpit port for local dev
-    MAIL_SERVER: str = "127.0.0.1"        # Default to Mailpit server
-    MAIL_STARTTLS: bool = False           # Set to False for Mailpit
+    MAIL_PORT: int = 1025
+    MAIL_SERVER: str = "127.0.0.1"
+    MAIL_STARTTLS: bool = False
     MAIL_SSL_TLS: bool = False
-    USE_CREDENTIALS: bool = False         # Add this
+    USE_CREDENTIALS: bool = False
+
+    # --- S3 / NEON OBJECT STORAGE ---
+    AWS_ENDPOINT_URL_S3: str
+    AWS_ACCESS_KEY_ID: str
+    AWS_SECRET_ACCESS_KEY: str
+    AWS_REGION: str = "us-east-2"
+    NEON_STORAGE_BUCKET: str
 
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parent.parent.parent / ".env",
         env_file_encoding="utf-8",
-        case_sensitive=True, 
+        case_sensitive=True,
+        extra="ignore",   # keep this — boto3 also reads AWS_* from env directly
     )
+
 
 settings = Settings()

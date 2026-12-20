@@ -67,8 +67,10 @@ export const preferencesSchema = z.object({
 });
 
 export const mediaSchema = z.object({
-  resume_url: z.url("Invalid URL.").optional().or(z.literal("")),
-  profile_image_url: z.url("Invalid URL.").optional().or(z.literal("")),
+  // These hold storage object keys (e.g. "profile-images/<user_id>/<file>.jpg"),
+  // set by the upload flow — not full URLs.
+  resume_url: z.string().optional(),
+  profile_image_url: z.string().optional(),
   is_profile_public: z.boolean().default(true),
 });
 
