@@ -152,7 +152,8 @@ export function JobSeekerForm() {
           description: "Your job seeker profile has been saved.",
         });
 
-        router.push("/dashboard");
+        // replace (not push) so Back doesn't return to the finished onboarding form
+        router.replace("/applicant/dashboard");
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError")
           return;

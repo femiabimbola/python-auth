@@ -2,6 +2,7 @@
 
 from sqlalchemy import Column, String, Integer, Boolean, DateTime, func, Enum, ForeignKey
 from sqlalchemy.orm import relationship
+from pydantic import BaseModel, Field
 
 from app.core.database import Base
 from app.core.utils import generate_uuid
@@ -161,3 +162,6 @@ class EmployerProfile(Base):
     
     # Relationships
     jobs = relationship("Job", back_populates="employer_profile", cascade="all, delete-orphan")
+
+class UploadCompleteRequest(BaseModel):
+    object_key: str = Field(min_length=1)

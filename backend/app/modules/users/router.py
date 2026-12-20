@@ -1,5 +1,7 @@
 # app/modules/users/router.py
-from fastapi import APIRouter, Depends,  status
+from fastapi import APIRouter, Depends, status, HTTPException
+from pathlib import Path
+import uuid
 
 from app.core.dependencies import get_current_user, get_current_active_verified_user  
 from sqlalchemy.orm import Session
@@ -7,12 +9,11 @@ from app.modules.users import services
 from app.core.exceptions import NotFoundException
 from app.core.database import get_db
 
-from app.modules.users.models import User          
-from app.modules.users.dependencies import require_job_seeker, require_admin
-from app.modules.users.schemas import UserResponse, JobSeekerProfileResponse, JobSeekerProfileCreate   
-from app.modules.users.services import create_job_seeker_profile, get_job_seeker_profile_by_user_id    
-
-
+from app.modules.users.models import User, UploadCompleteRequest           
+from app.modules.users.dependencies import require_job_seeker, require_admin, MAX_IMAGE_SIZE, MAX_RESUME_SIZE, ALLOWED_IMAGE_TYPES, ALLOWED_RESUME_TYPES
+from app.modules.users.schemas import UserResponse, JobSeekerProfileResponse, JobSeekerProfileCreate, UploadRequest
+from app.modules.users.services import create_job_seeker_profile, get_job_seeker_profile_by_user_id 
+from app.core.storage import (s3_client, NEON_STORAGE_BUCKET)
 
 router = APIRouter(prefix="/api/users", tags=["Users"])
 
@@ -67,3 +68,143 @@ def get_my_job_seeker_profile(
     if not profile:
         raise NotFoundException("Job seeker profile not found")
     return profile
+
+
+@router.post("/job-seeker/upload-url")
+def create_job_seeker_upload_url(
+    data: UploadRequest, current_user: User = Depends(require_job_seeker),
+):
+    content_type = data.content_type.lower().strip()
+
+    extension = Path(data.file_name).suffix.lower()
+
+    if extension == ".pdf":
+        folder = "resumes"
+        allowed_types = ALLOWED_RESUME_TYPES
+        max_size = MAX_RESUME_SIZE
+
+    elif extension in {".jpg", ".jpeg", ".png", ".webp"}:
+        folder = "profile-images"
+        allowed_types = ALLOWED_IMAGE_TYPES
+        max_size = MAX_IMAGE_SIZE
+
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported file extension",
+        )
+
+    if content_type not in allowed_types:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported file content type",
+        )
+
+    if data.file_size > max_size:
+        raise HTTPException(
+            status_code=400,
+            detail="File exceeds the maximum allowed size",
+        )
+
+    if extension not in allowed_types[content_type]:
+        raise HTTPException(
+            status_code=400,
+            detail="File extension does not match content type",
+        )
+
+    object_key = (
+        f"{folder}/{current_user.id}/"
+        f"{uuid.uuid4().hex}{extension}"
+    )
+
+    try:
+        upload_url = s3_client.generate_presigned_url(
+            ClientMethod="put_object",
+            Params={
+                "Bucket": NEON_STORAGE_BUCKET,
+                "Key": object_key,
+                "ContentType": content_type,
+            },
+            ExpiresIn=300,
+        )
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not generate upload URL",
+        )
+
+    return {
+        "upload_url": upload_url,
+        "object_key": object_key,
+        "content_type": content_type,
+    }
+
+
+@router.post("/job-seeker/upload-complete")
+def complete_job_seeker_upload(
+    data: UploadCompleteRequest,
+    current_user: User = Depends(require_job_seeker),
+):
+    allowed_prefixes = (
+        f"resumes/{current_user.id}/",
+        f"profile-images/{current_user.id}/",
+    )
+
+    if not data.object_key.startswith(allowed_prefixes):
+        raise HTTPException(
+            status_code=403,
+            detail="You cannot access this file",
+        )
+
+    try:
+        result = s3_client.head_object(
+            Bucket=NEON_STORAGE_BUCKET,
+            Key=data.object_key,
+        )
+
+    except Exception:
+        raise HTTPException(
+            status_code=404,
+            detail="Uploaded file not found",
+        )
+
+    content_type = result.get("ContentType", "")
+    file_size = result.get("ContentLength", 0)
+
+    if data.object_key.startswith(
+        f"resumes/{current_user.id}/"
+    ):
+        if content_type != "application/pdf":
+            raise HTTPException(
+                status_code=400,
+                detail="Resume must be a PDF",
+            )
+
+        if file_size > MAX_RESUME_SIZE:
+            raise HTTPException(
+                status_code=400,
+                detail="Resume exceeds maximum size",
+            )
+
+    elif data.object_key.startswith(
+        f"profile-images/{current_user.id}/"
+    ):
+        if content_type not in ALLOWED_IMAGE_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid profile image type",
+            )
+
+        if file_size > MAX_IMAGE_SIZE:
+            raise HTTPException(
+                status_code=400,
+                detail="Profile image exceeds maximum size",
+            )
+
+    return {
+        "success": True,
+        "object_key": data.object_key,
+        "content_type": content_type,
+        "file_size": file_size,
+    }
