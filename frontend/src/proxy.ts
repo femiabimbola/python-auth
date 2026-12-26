@@ -22,8 +22,10 @@ export function proxy(request: NextRequest) {
     pathname.includes('/auth/register');
 
   // Identify routes that must be accessible to everyone (e.g., verifying email, resetting passwords)
-  const isPublicRoute = 
-    pathname.includes('/auth/verify-email'); // Add /auth/forgot-password here in the future if needed
+  // (/auth/* isn't in the matcher below, so those pages are always public)
+  const isPublicRoute =
+    pathname === '/odin/login' ||
+    pathname.includes('/auth/verify-email');
 
   // Route is protected ONLY if it starts with a protected prefix AND is not an auth/public route
   const isProtected = 
@@ -40,7 +42,8 @@ export function proxy(request: NextRequest) {
 
   // 2. Unauthenticated user hitting protected route → send to login
   if (isProtected && !hasSession) {
-    return NextResponse.redirect(new URL('/applicant/auth/login', request.url));
+    const loginPath = pathname.startsWith('/odin') ? '/odin/login' : '/auth/login';
+    return NextResponse.redirect(new URL(loginPath, request.url));
   }
 
   return NextResponse.next();

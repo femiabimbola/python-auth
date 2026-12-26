@@ -82,7 +82,7 @@ export function Topbar() {
         throw new Error(errorMessage);
       }
 
-      router.push("/applicant/auth/login");
+      router.push("/auth/login");
       router.refresh();
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {

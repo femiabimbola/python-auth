@@ -4,12 +4,20 @@ import secrets
 import uuid
 
 from datetime import datetime, timezone, timedelta
-from fastapi import HTTPException, status, BackgroundTasks
+from fastapi import BackgroundTasks
 from sqlalchemy import func, select, update, delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from passlib.context import CryptContext
 
+from app.core.exceptions import (
+    BadRequestException,
+    ConflictException,
+    ForbiddenException,
+    InternalServerException,
+    NotFoundException,
+    TooManyRequestsException,
+    UnauthorizedException,
+)
 from app.core.security import (
     hash_password,
     verify_password,
@@ -19,9 +27,8 @@ from app.core.security import (
 )
 from app.modules.users.models import User, UserRole
 from app.modules.auth.models import RefreshToken, EmailVerificationCode, PasswordResetToken  
-from app.modules.auth.schemas import UserLogin, RefreshRequest, RegistrationResponse, EmailRequestSchema
+from app.modules.auth.schemas import UserLogin, RefreshRequest, RegistrationResponse
 from app.modules.users.schemas import UserCreate
-from datetime import datetime, timedelta, timezone
 from app.services.email import send_verification_email, send_password_reset_email
 from app.core.database import SessionLocal
 
@@ -82,18 +89,12 @@ def register_user_workflow(
     except IntegrityError as exc:
         db.rollback()
         logger.warning(f"Registration conflict for: {user_data.email}. Details: {exc}")
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An account with this email already exists",
-        )
+        raise ConflictException("An account with this email already exists")
 
-    except Exception as exc:
+    except Exception:
         db.rollback()
         logger.exception("Unexpected error during registration workflow.")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Unable to complete registration.",
-        )
+        raise InternalServerException("Unable to complete registration.")
 
     # 5. Background email delivery with the 6-digit code
     full_name = f"{new_user.first_name} {new_user.last_name}"
@@ -118,39 +119,39 @@ def resend_verification_code_workflow(
     RESEND_COOLDOWN_SECONDS = 30
     OTP_EXPIRY_MINUTES = 15
 
-    user = db.query(User).filter(User.email == email).first()
+    user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
     if not user:
         # Don't reveal whether the email exists — same response shape as success
         return {"message": "If an unverified account exists for this email, a new code has been sent."}
 
     if user.is_verified:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This account is already verified. Please log in.",
-        )
+        raise BadRequestException("This account is already verified. Please log in.")
 
     # --- Server-side cooldown (mirrors the frontend's 30s timer) ---
-    latest = (
-        db.query(EmailVerificationCode)
-        .filter(EmailVerificationCode.user_id == user.id)
+    latest = db.execute(
+        select(EmailVerificationCode)
+        .where(EmailVerificationCode.user_id == user.id)
         .order_by(EmailVerificationCode.created_at.desc())
-        .first()
-    )
+        .limit(1)
+    ).scalar_one_or_none()
     if latest is not None:
         elapsed = (_utcnow() - _ensure_aware(latest.created_at)).total_seconds()
         remaining = RESEND_COOLDOWN_SECONDS - int(elapsed)
         if remaining > 0:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Please wait {remaining} seconds before requesting a new code.",
-                headers={"Retry-After": str(remaining)},
+            raise TooManyRequestsException(
+                f"Please wait {remaining} seconds before requesting a new code.",
+                retry_after=remaining,
             )
 
     # Invalidate previous codes so only the newest one works (keeps audit trail via used_at)
-    db.query(EmailVerificationCode).filter(
-        EmailVerificationCode.user_id == user.id,
-        EmailVerificationCode.used_at.is_(None),
-    ).update({"used_at": _utcnow()}, synchronize_session=False)
+    db.execute(
+        update(EmailVerificationCode)
+        .where(
+            EmailVerificationCode.user_id == user.id,
+            EmailVerificationCode.used_at.is_(None),
+        )
+        .values(used_at=_utcnow())
+    )
 
     new_code = f"{secrets.randbelow(1_000_000):06d}"
     db.add(EmailVerificationCode(
@@ -172,66 +173,79 @@ def resend_verification_code_workflow(
     return {"message": "A new verification code has been sent to your email."}
 
 
-def verify_user_email_workflow(db: Session, otp: str) -> dict:
-    """Validates the OTP, activates the user, and marks the code as used."""
-    # 1. Look up the code
-    code_record = (
-        db.query(EmailVerificationCode)
-        .filter(EmailVerificationCode.code == otp)
-        .first()
-    )
+MAX_OTP_ATTEMPTS = 5
 
-    if not code_record:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Invalid verification code.",
-        )
 
-    # 2. Check if already used — column is `used_at`, NOT `used`
-    if code_record.used_at is not None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This code has already been used.",
-        )
+def verify_user_email_workflow(db: Session, email: str, otp: str) -> dict:
+    """
+    Validates the OTP for the given account, activates the user, and marks the code as used.
 
-    # 3. Check expiry
-    db_expires_at = code_record.expires_at
-    if db_expires_at.tzinfo is None:
-        db_expires_at = db_expires_at.replace(tzinfo=timezone.utc)
-
-    if datetime.now(timezone.utc) > db_expires_at:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Verification code has expired. Please request a new one.",
-        )
-
-    # 4. Fetch the user
-    user = db.query(User).filter(User.id == code_record.user_id).first()
+    The code is only ever compared against the newest unused code of the account
+    it was sent to, and each code is locked after MAX_OTP_ATTEMPTS wrong guesses.
+    """
+    # 1. Find the account. An unknown email gets the same answer as a wrong code,
+    #    so this endpoint can't be used to discover which emails are registered.
+    user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User associated with this code was not found.",
-        )
+        raise BadRequestException("Invalid verification code.")
 
-    # 5. Already verified? Fast-track
+    # 2. Already verified? Fast-track
     if user.is_verified and user.is_active:
         return {"message": "Your account is already verified and active. Please log in."}
 
-    # 6. Commit updates — set the DATETIME column, not a bool
+    # 3. The newest code that hasn't been used or replaced by a resend
+    code_record = db.execute(
+        select(EmailVerificationCode)
+        .where(
+            EmailVerificationCode.user_id == user.id,
+            EmailVerificationCode.used_at.is_(None),
+        )
+        .order_by(EmailVerificationCode.created_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    if not code_record:
+        raise BadRequestException("This code is no longer valid. Please request a new one.")
+
+    # 4. Check expiry
+    if _utcnow() > _ensure_aware(code_record.expires_at):
+        raise BadRequestException("Verification code has expired. Please request a new one.")
+
+    # 5. Locked after too many wrong guesses
+    too_many_attempts = "Too many incorrect attempts. Please request a new code."
+    if code_record.failed_attempts >= MAX_OTP_ATTEMPTS:
+        raise TooManyRequestsException(too_many_attempts)
+
+    # 6. Compare in constant time; count a wrong guess atomically
+    if not secrets.compare_digest(code_record.code, otp):
+        db.execute(
+            update(EmailVerificationCode)
+            .where(EmailVerificationCode.id == code_record.id)
+            .values(failed_attempts=EmailVerificationCode.failed_attempts + 1)
+        )
+        db.commit()
+        db.refresh(code_record)
+
+        remaining = MAX_OTP_ATTEMPTS - code_record.failed_attempts
+        logger.warning(f"Wrong verification code for user_id: {user.id} ({remaining} attempts left)")
+        if remaining <= 0:
+            raise TooManyRequestsException(too_many_attempts)
+        raise BadRequestException(
+            f"Incorrect code. You have {remaining} "
+            f"attempt{'s' if remaining != 1 else ''} left."
+        )
+
+    # 7. Activate the account and mark the code as used
     try:
         user.is_verified = True
         user.is_active = True
-        code_record.used_at = datetime.now(timezone.utc)
+        code_record.used_at = _utcnow()
 
         db.commit()
         logger.info(f"User email verified and activated for user_id: {user.id}")
     except Exception:
         db.rollback()
         logger.exception("Unexpected database error during email verification")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Unable to complete email verification due to a server error.",
-        )
+        raise InternalServerException("Unable to complete email verification due to a server error.")
 
     return {"message": "Email verified successfully! Your account is active and you can now log in."}
 
@@ -260,23 +274,16 @@ def authenticate_user_workflow(db: Session, credentials: UserLogin) -> tuple[str
     ).scalar_one_or_none()
 
     if not user or not verify_password(credentials.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password",
-        )
+        raise UnauthorizedException("Invalid email or password")
+
+    # Check verification BEFORE active status: new accounts stay inactive until
+    # the email is verified, so the other order would call them "deactivated".
+    # Both checks come after the password, so they reveal nothing to strangers.
+    if not user.is_verified:
+        raise ForbiddenException("Email is not verified. Please enter the code we emailed you or request a new one.")
 
     if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is deactivated",
-        )
-    
-    # Check verification AFTER password and active status checks
-    if not user.is_verified:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Email is not verified. Please check your inbox or request a new verification link.",
-        )
+        raise ForbiddenException("Account is deactivated")
 
     has_profile = get_user_profile_status(user)
 
@@ -317,19 +324,13 @@ def rotate_refresh_token_workflow(
     )
 
     if payload is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired refresh token",
-        )
+        raise UnauthorizedException("Invalid or expired refresh token")
 
     jti = payload.get("jti")
     user_id = payload.get("sub")
 
     if not jti or not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token payload",
-        )
+        raise UnauthorizedException("Invalid token payload")
 
     # Find stored refresh token
     db_token = db.execute(
@@ -340,10 +341,7 @@ def rotate_refresh_token_workflow(
     ).scalar_one_or_none()
 
     if db_token is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Refresh token not found",
-        )
+        raise UnauthorizedException("Refresh token not found")
 
     # Detect refresh token reuse
     if db_token.is_revoked:
@@ -354,19 +352,13 @@ def rotate_refresh_token_workflow(
         )
         db.commit()
 
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token reuse detected. All sessions have been revoked.",
-        )
+        raise UnauthorizedException("Token reuse detected. All sessions have been revoked.")
 
     # Load the user
     user = db.get(User, user_id)
 
     if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found",
-        )
+        raise NotFoundException("User not found")
 
     # Determine profile completion
     has_profile = get_user_profile_status(user)  
@@ -440,7 +432,7 @@ def request_password_reset_workflow(db: Session, email: str, background_tasks: B
 
     if recent:
         logger.info(f"Rate-limited password reset for user_id: {user.id}")
-        return {"message": "Relax, If that email exists in our system, we have sent a reset link."}
+        return {"message": "If that email exists in our system, we have sent a reset link."}
 
     
     db.execute(
@@ -476,30 +468,6 @@ def request_password_reset_workflow(db: Session, email: str, background_tasks: B
     return {"message": "If that email exists in our system, we have sent a reset link."}
 
 
-def resend_verification_workflow(
-    db: Session, email_schema: EmailRequestSchema,   background_tasks: BackgroundTasks
-) -> None:
-    """Generates a new verification token and sends it via background tasks."""
-    
-    user = db.execute(select(User).where(User.email == email_schema.email)
-    ).scalar_one_or_none()
-
-    # SECURITY: If the user doesn't exist or is already verified, return a silent success message
-    if not user or user.is_verified or not user.is_active:
-        return
-
-    # 1. Generate your verification token (however your system currently creates it)
-    verification_token = secrets.token_urlsafe(32)
-
-    # 2. Hand off to background tasks to keep your API blazing fast
-    full_name = f"{user.first_name} {user.last_name}"
-    background_tasks.add_task(
-        send_verification_email, email=user.email,
-        full_name=full_name, 
-        verification_token=verification_token,
-    )
-
-
 def verify_reset_token(db: Session, token: str) -> User:
     """Verify token is valid and not expired. Returns user or raises exception."""
     
@@ -508,13 +476,13 @@ def verify_reset_token(db: Session, token: str) -> User:
     ).scalar_one_or_none()
 
     if not token_record:
-        raise ValueError("Invalid token")
+        raise BadRequestException("This reset link is invalid or has expired. Please request a new one.")
 
-    if token_record.expires_at < datetime.now(timezone.utc):
+    if _ensure_aware(token_record.expires_at) < _utcnow():
         # Clean up expired token
         db.execute(delete(PasswordResetToken).where(PasswordResetToken.id == token_record.id))
         db.commit()
-        raise ValueError("Reset token has expired")
+        raise BadRequestException("This reset link is invalid or has expired. Please request a new one.")
 
     # Load user
     user = db.execute(
@@ -522,7 +490,7 @@ def verify_reset_token(db: Session, token: str) -> User:
     ).scalar_one_or_none()
 
     if not user:
-        raise ValueError("User not found")
+        raise BadRequestException("This reset link is invalid or has expired. Please request a new one.")
     return user
 
 

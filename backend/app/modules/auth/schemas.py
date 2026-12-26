@@ -48,10 +48,6 @@ class MessageResponse(BaseModel):
     message: str
 
 
-class EmailRequestSchema(BaseModel):
-    """Schema to validate an incoming email address for resending verification."""
-    email: EmailStr = Field(..., description="The user's registered email address")
-
 class PasswordResetRequest(BaseModel):
     email: EmailStr
 
@@ -74,4 +70,11 @@ class PasswordResetConfirmResponse(BaseModel):
     message: str
 
 class VerifyEmailRequest(BaseModel):
-    otp: str  
+    """The code must be checked against the account it was sent to, so email is required."""
+    email: EmailStr
+    otp: str = Field(..., pattern=r"^\d{6}$", description="6-digit verification code")
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return v.strip().lower()

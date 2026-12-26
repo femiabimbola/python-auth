@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Job Hire",
-  description: "A Job Application.",
+  title: "HireNaija",
+  description: "HireNaija — find jobs and hire talent in Nigeria.",
 };
 
 export default function RootLayout({

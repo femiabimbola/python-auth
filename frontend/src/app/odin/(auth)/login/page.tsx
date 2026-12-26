@@ -8,6 +8,7 @@ import { Eye, EyeOff, Loader2 } from "lucide-react";
 import * as z from "zod";
 import { useRouter } from "next/navigation";
 
+import { resolveRedirect } from "@/lib/auth-redirect";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -114,19 +115,7 @@ export default function LoginPage() {
 
         const { has_profile, role } = data;
 
-      if (!has_profile) {
-        // Redirect to role-specific onboarding
-        if (role === "job_seeker") {
-          router.push("/onboarding/job-seeker");
-        } else if (role === "employer") {
-          router.push("/onboarding/employer");
-        } else {
-          router.push("/dashboard");
-        }
-        return;
-      }
-
-        router.push("/dashboard");
+        router.replace(resolveRedirect(role, has_profile));
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
           return;
@@ -198,7 +187,7 @@ export default function LoginPage() {
                   <div className="flex items-center justify-between">
                     <FieldLabel htmlFor={field.name}>Password</FieldLabel>
                     <a
-                      href="/forgot-password"
+                      href="/auth/forgot-password"
                       className="text-xs text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors"
                     >
                       Forgot password?
@@ -238,16 +227,6 @@ export default function LoginPage() {
               Sign In
             </Button>
           </div>
-
-          <p className="text-center py-4 text-sm text-zinc-500 dark:text-zinc-400">
-            Don&apos;t have an account?{" "}
-            <a
-              href="/register"
-              className="text-blue-600 font-medium hover:underline dark:text-blue-400"
-            >
-              Register here
-            </a>
-          </p>
         </form>
       </CardContent>
     </Card>

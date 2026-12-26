@@ -2,7 +2,7 @@
 
 from typing import Optional, List
 from sqlalchemy.orm import Session
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 
 from app.modules.users.models import User, JobSeekerProfile
 from app.modules.users import schemas
@@ -37,7 +37,7 @@ def create_job_seeker_profile(
         ValidationException: If salary range is invalid.
     """
     # Verify user exists and is a job seeker
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.get(User, user_id)
     if not user:
         raise NotFoundException("User not found")
     
@@ -45,9 +45,7 @@ def create_job_seeker_profile(
         raise ValidationException("User must have JOB_SEEKER role to create this profile")
     
     # Check if profile already exists
-    existing = db.query(JobSeekerProfile).filter(JobSeekerProfile.user_id == user_id).first()
-    
-    if existing:
+    if job_seeker_profile_exists(db, user_id):
         raise ConflictException("Job seeker profile already exists for this user")
     
     # Validate salary range if both provided
@@ -73,20 +71,24 @@ def create_job_seeker_profile(
 
 def get_job_seeker_profile_by_id(db: Session, profile_id: str) -> Optional[JobSeekerProfile]:
     """Get a job seeker profile by its ID."""
-    return db.query(JobSeekerProfile).filter(JobSeekerProfile.id == profile_id).first()
+    return db.get(JobSeekerProfile, profile_id)
 
 
 def get_job_seeker_profile_by_user_id( db: Session, user_id: str) -> Optional[JobSeekerProfile]:
     """Get a job seeker profile by user ID."""
-    return db.query(JobSeekerProfile).filter(JobSeekerProfile.user_id == user_id).first()
+    return db.execute(
+        select(JobSeekerProfile).where(JobSeekerProfile.user_id == user_id)
+    ).scalar_one_or_none()
 
 
 def get_public_job_seeker_profile(db: Session, profile_id: str) -> Optional[JobSeekerProfile]:
     """Get a public job seeker profile by ID."""
-    return db.query(JobSeekerProfile).filter(
-        JobSeekerProfile.id == profile_id,
-        JobSeekerProfile.is_profile_public == True
-    ).first()
+    return db.execute(
+        select(JobSeekerProfile).where(
+            JobSeekerProfile.id == profile_id,
+            JobSeekerProfile.is_profile_public.is_(True),
+        )
+    ).scalar_one_or_none()
 
 
 def update_job_seeker_profile(db: Session, user_id: str,
@@ -99,7 +101,7 @@ def update_job_seeker_profile(db: Session, user_id: str,
         NotFoundException: If profile doesn't exist.
         ValidationException: If salary range is invalid.
     """
-    profile = db.query(JobSeekerProfile).filter(JobSeekerProfile.user_id == user_id).first()
+    profile = get_job_seeker_profile_by_user_id(db, user_id)
     
     if not profile:
         raise NotFoundException("Job seeker profile not found")
@@ -132,7 +134,7 @@ def delete_job_seeker_profile(db: Session, user_id: str) -> None:
     Raises:
         NotFoundException: If profile doesn't exist.
     """
-    profile = db.query(JobSeekerProfile).filter(JobSeekerProfile.user_id == user_id).first()
+    profile = get_job_seeker_profile_by_user_id(db, user_id)
     
     if not profile:
         raise NotFoundException("Job seeker profile not found")
@@ -156,69 +158,69 @@ def list_job_seeker_profiles(
         params: Filter and pagination parameters
         include_private: If True, includes private profiles (admin only)
     """
-    query = db.query(JobSeekerProfile)
+    stmt = select(JobSeekerProfile)
     
     # Only show public profiles unless admin
     if not include_private:
-        query = query.filter(JobSeekerProfile.is_profile_public == True)
+        stmt = stmt.where(JobSeekerProfile.is_profile_public.is_(True))
     
     # Apply filters
     if params.country:
-        query = query.filter(
+        stmt = stmt.where(
             func.lower(JobSeekerProfile.country) == params.country.lower()
         )
     
     if params.state:
-        query = query.filter(
+        stmt = stmt.where(
             func.lower(JobSeekerProfile.state) == params.state.lower()
         )
     
     if params.city:
-        query = query.filter(
+        stmt = stmt.where(
             func.lower(JobSeekerProfile.city) == params.city.lower()
         )
     
     if params.preferred_job_type:
-        query = query.filter(
+        stmt = stmt.where(
             JobSeekerProfile.preferred_job_type == params.preferred_job_type
         )
     
     if params.preferred_workplace_type:
-        query = query.filter(
+        stmt = stmt.where(
             JobSeekerProfile.preferred_workplace_type == params.preferred_workplace_type
         )
     
     if params.is_open_to_remote is not None:
-        query = query.filter(
+        stmt = stmt.where(
             JobSeekerProfile.is_open_to_remote == params.is_open_to_remote
         )
     
     if params.min_years_experience is not None:
-        query = query.filter(
+        stmt = stmt.where(
             JobSeekerProfile.years_of_experience >= params.min_years_experience
         )
     
     if params.max_years_experience is not None:
-        query = query.filter(
+        stmt = stmt.where(
             JobSeekerProfile.years_of_experience <= params.max_years_experience
         )
     
     # Text search in headline and summary
     if params.search:
         search_term = f"%{params.search}%"
-        query = query.filter(
+        stmt = stmt.where(
             or_(
                 JobSeekerProfile.headline.ilike(search_term),
                 JobSeekerProfile.summary.ilike(search_term)
             )
         )
     
-    # Get total count
-    total = query.count()
-    
+    # Get total count (count the filtered rows, before pagination)
+    total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
+
     # Pagination
     offset = (params.page - 1) * params.page_size
-    items = query.offset(offset).limit(params.page_size).all()
+    items = db.execute(stmt.offset(offset).limit(params.page_size)).scalars().all()
     
     total_pages = (total + params.page_size - 1) // params.page_size
     
@@ -238,8 +240,8 @@ def job_seeker_profile_exists(
     user_id: str
 ) -> bool:
     """Check if a user already has a job seeker profile."""
-    return db.query(JobSeekerProfile).filter(
-        JobSeekerProfile.user_id == user_id
+    return db.execute(
+        select(JobSeekerProfile.id).where(JobSeekerProfile.user_id == user_id)
     ).first() is not None
 
 

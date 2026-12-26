@@ -52,7 +52,7 @@ async def send_password_reset_email(email: str, full_name: str, reset_token: str
     """
     Sends a password reset email containing the unique reset token.
     """
-    reset_link = f"{settings.FRONTEND_URL}/reset-password?token={reset_token}"
+    reset_link = f"{settings.FRONTEND_URL}/auth/reset-password?token={reset_token}"
     
     body_content = (
         f"Hello {full_name},\n\n"

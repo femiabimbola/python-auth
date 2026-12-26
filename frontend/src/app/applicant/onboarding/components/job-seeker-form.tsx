@@ -235,7 +235,7 @@ export function JobSeekerForm() {
               </div>
             </CardHeader>
 
-            <CardContent className="min-h-[380px] px-6 py-6 sm:px-8 sm:py-8">
+            <CardContent className="min-h-95 px-6 py-6 sm:px-8 sm:py-8">
               <CurrentStepComponent />
             </CardContent>
 
@@ -255,7 +255,7 @@ export function JobSeekerForm() {
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="h-10 min-w-[150px] gap-1.5 rounded-xl bg-[#0F62FE] text-white shadow-[0_10px_24px_-10px_rgba(15,98,254,0.85)] hover:bg-[#0043CE] focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 disabled:opacity-60"
+                  className="h-10 min-w-37.5 gap-1.5 rounded-xl bg-[#0F62FE] text-white shadow-[0_10px_24px_-10px_rgba(15,98,254,0.85)] hover:bg-[#0043CE] focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 disabled:opacity-60"
                 >
                   {isSubmitting ? (
                     <>

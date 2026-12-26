@@ -1,14 +1,14 @@
 import {
-  Briefcase,
+  Search,
   ChartNoAxesCombined,
   ShieldCheck,
-  Sparkles,
+  Briefcase,
   Users,
 } from "lucide-react";
 
 const FEATURES = [
   {
-    icon: Briefcase,
+    icon: Search,
     title: "Explore Top Opportunities",
     description: "Across leading companies",
   },
@@ -45,7 +45,7 @@ function TealSwash() {
 
 export function AuthBanner() {
   return (
-    <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#161616] p-10 lg:flex">
+    <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#161616] p-8 lg:flex">
       {/* Ambient background */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <div className="absolute -left-20 -top-24 h-80 w-80 rounded-full bg-[#0F62FE]/45 blur-3xl" />
@@ -56,16 +56,16 @@ export function AuthBanner() {
       {/* Brand */}
       <div className="relative flex items-center gap-2.5">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F62FE] shadow-lg shadow-[#0F62FE]/30">
-          <Sparkles className="h-4 w-4 text-white" />
+          <Briefcase className="h-5 w-5 text-white" strokeWidth={2.2} />
         </span>
         <span className="text-sm font-semibold tracking-wide text-white">
-          Hire Naija
+          HireNaija
         </span>
       </div>
 
       {/* Hero content */}
-      <div className="relative my-12 space-y-6">
-        <h2 className="max-w-xs text-3xl font-semibold leading-[1.15] tracking-tight text-white sm:text-4xl">
+      <div className="relative my-6 space-y-4">
+        <h2 className="max-w-xs text-3xl font-semibold leading-[1.15] tracking-tight text-white xl:text-4xl">
           Your Next
           <br />
           Opportunity
@@ -78,13 +78,13 @@ export function AuthBanner() {
 
         <p className="max-w-sm text-sm leading-relaxed text-white/60">
           Find great jobs, grow your career, and achieve more with{" "}
-          <span className="font-semibold text-white/90">Hire Naija</span>.
+          <span className="font-semibold text-white/90">HireNaija</span>.
         </p>
 
-        <ul className="space-y-4 pt-2">
+        <ul className="space-y-3 pt-1">
           {FEATURES.map(({ icon: Icon, title, description }) => (
             <li key={title} className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15 backdrop-blur">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15 backdrop-blur">
                 <Icon
                   className="h-5 w-5 text-white"
                   strokeWidth={2}

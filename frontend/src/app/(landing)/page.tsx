@@ -10,7 +10,6 @@ import { HiringCTA } from './_components/CTA';
 import { Footer } from './_components/Footer';
 
 
-
 import { Features } from '@/app/(landing)/_components/Features/Features';
 import { SocialProof } from '@/app/(landing)/_components/SocialProof/SocialProof';
 

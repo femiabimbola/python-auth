@@ -1,69 +1,51 @@
 # app/core/dependencies.py
-from fastapi import Depends, HTTPException, status, Request
+from fastapi import Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db             # Imported from its new core home
-from app.core.security import verify_token         # Imported from core security
-from app.modules.users.models import User         # Imported from user feature domain
+from app.core.database import get_db
+from app.core.exceptions import ForbiddenException, UnauthorizedException
+from app.core.security import verify_token
+from app.modules.users.models import User
 
-# Use HTTPBearer for Authorization header extraction
+# Reads "Authorization: Bearer <token>"; auto_error=False so we can fall back to the cookie
 security = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
-    # credentials: HTTPAuthorizationCredentials = Depends(security),
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
     db: Session = Depends(get_db),
 ) -> User:
     """
-    Dependency: extracts and validates the access token from the
-    Authorization header, then returns the associated User model instance.
+    Dependency: returns the logged-in, active User.
+
+    The access token is taken from the Authorization header, or from the
+    `access_token` cookie when there is no header.
     """
-    # token = credentials.credentials
     token = credentials.credentials if credentials else request.cookies.get("access_token")
-    payload = verify_token(token, expected_type="access")
 
+    # 1. No token at all: stop before trying to decode anything
     if not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise UnauthorizedException("Not authenticated")
 
+    # 2. Bad signature, expired, or not an access token
+    payload = verify_token(token, expected_type="access")
     if payload is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired access token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise UnauthorizedException("Invalid or expired access token")
 
     user_id = payload.get("sub")
     if user_id is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token payload",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise UnauthorizedException("Invalid token payload")
 
-    # SQLAlchemy 2.0 standard: Using select statement instead of db.query()
-    statement = select(User).where(User.id == user_id)
-    user = db.execute(statement).scalar_one_or_none()
-    
+    # 3. The user must still exist and be active
+    user = db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
     if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise UnauthorizedException("User not found")
 
     if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="User account is deactivated",
-        )
+        raise ForbiddenException("User account is deactivated")
 
     return user
 
@@ -71,9 +53,7 @@ def get_current_user(
 def get_current_active_verified_user(
     user: User = Depends(get_current_user),
 ) -> User:
+    """Dependency: like get_current_user, but the email must also be verified."""
     if not user.is_verified:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Email not verified",
-        )
+        raise ForbiddenException("Email not verified")
     return user

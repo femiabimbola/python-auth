@@ -35,8 +35,11 @@ class EmailVerificationCode(Base):
     id = Column(String, primary_key=True, default=generate_uuid)
     user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     
-    code = Column(String(6), index=True, nullable=False) 
-    
+    code = Column(String(6), index=True, nullable=False)
+
+    # Wrong guesses against this code; it is locked once this reaches the limit
+    failed_attempts = Column(Integer, nullable=False, default=0, server_default="0")
+
     expires_at = Column(DateTime(timezone=True), nullable=False)
     used_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
